@@ -100,15 +100,7 @@ RGI_translator/
     └── rgi6_7G_dict_perf.csv
 ```
 
-Suggested `.gitignore`:
 
-```
-RGI_data/
-rgi6_7G_dict/
-*.png
-*.pgw
-__pycache__/
-```
 
 (Manual alternative: if you prefer, unzip the official RGI zips yourself into
 `RGI_data/unziped_rgi6/` and `RGI_data/unziped_rgi7/`, one folder per region named
