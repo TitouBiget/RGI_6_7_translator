@@ -20,6 +20,36 @@ pip install geopandas shapely pandas numpy tqdm cartopy contextily matplotlib ad
 Data: the unzipped RGI6/RGI7 shapefiles in `./RGI_data/unziped_rgi6/*/*.shp` and
 `./RGI_data/unziped_rgi7/*/*.shp` (one subfolder per region, sorted by region number).
 
+## Working directory
+Your working directory should looks like something like that:
+
+RGI_translator/
+├── core.py                  # core module: initCoord, RGItranslation, testTranslation, ...
+├── translator.py            # catalog translation: all regions -> dictionaries + perf CSV
+├── compare_maps.py          # visual demo: RGI6 vs translated RGI7 map (AOI presets)
+├── README.md
+├── RGI_data/                # <-- put the RGI data here (not in git, see .gitignore)
+│   ├── unziped_rgi6/
+│   │   ├── 01_Alaska/
+│   │   │   └── *.shp        # RGI6 shapefile of region 01 (+ .shx/.dbf/.prj)
+│   │   ├── 02_WesternCanadaUS/
+│   │   │   └── *.shp
+│   │   ├── ...
+│   │   └── 19_AntarcticSubantarctic/
+│   │       └── *.shp
+│   └── unziped_rgi7/
+│       ├── 01_Alaska/
+│       │   └── *.shp        # RGI7 shapefile of region 01
+│       ├── ...
+│       └── 19_AntarcticSubantarctic/
+│           └── *.shp
+└── rgi6_7G_dict/            # created automatically by translator.py (outputs)
+    ├── rgi6_7G_dict_reg1.csv
+    ├── ...
+    ├── rgi6_7G_dict_reg19.csv
+    └── rgi6_7G_dict_perf.csv
+
+
 ## Demo (recommended to start with)
 
 The map script compares, for a given area, the RGI6 outlines and the RGI7 outlines
