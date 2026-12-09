@@ -9,7 +9,7 @@ The repository contains three scripts:
 |---|---|
 | `core.py` | Core translator: matching functions (name, GLIMSId, morpho-geographic approach) + test function. |
 | `translator.py` | **Catalog** translation: processes all RGI regions and produces the dictionaries + performance metrics. |
-| `compare_maps.py` *(the map script)* | **Visual demo**: translates the glaciers of an area (AOI) and plots RGI6 vs translated RGI7 outlines on a satellite basemap. |
+| `compare_maps.py` | **Visual demo**: translates the glaciers of an area (AOI) and plots RGI6 vs translated RGI7 outlines on a satellite basemap. |
 
 ## Dependencies
 
@@ -42,7 +42,7 @@ The map script compares, for a given area, the RGI6 outlines and the RGI7 outlin
    `PRINT_CONSOLE_DETAILS=True` (per-glacier translation details in the console).
 
 **One colour = one RGI7 glacier.** Several RGI6 glaciers merged into the same RGI7
-glacier share its colour, and each RGI7 outline is drawn only once, so the colours
+glacier share its colour (it can't happen if uniqueMode == True), and each RGI7 outline is drawn only once, so the colours
 of the two maps always match.
 
 ## Simple translation, step by step
@@ -69,7 +69,7 @@ res = core.RGItranslation('RGI60-13.06359', maxScore=0.3, searchRadiusCoef=1,
 ### Internal workflow
 
 1. **Name match** (`testMode=False` only): if the RGI6 glacier name is unique in the
-   region and present in RGI7 (`nameDic`), and the area difference with the candidate
+   region and present in RGI7 (`nameDic`), and the relative area difference with the candidate
    is ≤ `areaThreshold`, the candidate is returned (`method='glac_name'`).
 2. **GLIMSId match** (`testMode=False` only): same with the GLIMS identifier
    (`glimsDic`) → `method='glims_id'`.
@@ -79,7 +79,7 @@ res = core.RGItranslation('RGI60-13.06359', maxScore=0.3, searchRadiusCoef=1,
    - in normal mode, candidates already assigned by name/GLIMSId are excluded;
      in `testMode=True`, **all** candidates are kept (including the correct answer);
    - for each candidate we compute:
-     - `list_hd`: **Hausdorff distance** between the geometries (`getHaussDist`),
+     - `list_hd`: **Hausdorff distance** between the geometries (`getHaussDist`), *see https://en.wikipedia.org/wiki/Hausdorff_distance*
      - `list_ar`: relative area difference (`getAreaDiff`),
      - `list_it`: `1 - intersection / max(areas)` (the smaller, the better the outlines overlap);
    - `score = (normalize(hd) + it) / 2` for each candidate;
