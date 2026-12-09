@@ -3,59 +3,123 @@
 Tools to translate glacier IDs from **RGI v6** to **RGI v7**, assess the quality
 of the translation, and visualize the result on a map.
 
-The repository contains three scripts:
+The repository contains four scripts:
 
 | File | Role |
 |---|---|
+| `download_RGIs.py` | **Run this once first**: downloads and installs the RGI6/RGI7 shapefiles into `./RGI_data/`. |
 | `core.py` | Core translator: matching functions (name, GLIMSId, morpho-geographic approach) + test function. |
 | `translator.py` | **Catalog** translation: processes all RGI regions and produces the dictionaries + performance metrics. |
 | `compare_maps.py` | **Visual demo**: translates the glaciers of an area (AOI) and plots RGI6 vs translated RGI7 outlines on a satellite basemap. |
 
-## Dependencies
+## Quick start
 
 ```bash
+# 1. install the Python dependencies
 pip install geopandas shapely pandas numpy tqdm cartopy contextily matplotlib adjustText
+
+# 2. download the RGI data ONCE (fills ./RGI_data/, ~1 GB) -- required before anything else
+python download_RGIs.py
+
+# 3. then use any of the tools:
+python compare_maps.py     # visual demo on an AOI
+python translator.py       # full catalog translation
 ```
 
-Data: the unzipped RGI6/RGI7 shapefiles in `./RGI_data/unziped_rgi6/*/*.shp` and
-`./RGI_data/unziped_rgi7/*/*.shp` (one subfolder per region, sorted by region number).
+## 1. Data setup (`download_RGIs.py`)
+
+**You must run `python download_RGIs.py` once before using `core.py`, `translator.py`
+or `compare_maps.py`** — they read the shapefiles from `./RGI_data/unziped_rgi6/` and
+`./RGI_data/unziped_rgi7/`.
+
+What it does:
+- creates `RGI_data/unziped_rgi6/NN_Region/` and `RGI_data/unziped_rgi7/NN_Region/`
+  (folder names start with the zero-padded region number, because the project scripts
+  index shapefiles with `sorted(glob('RGI_data/unziped_rgi*/*/*.shp'))[region - 1]`);
+- downloads the official per-region zips and extracts the `.shp` + sidecars
+  (`.shx/.dbf/.prj/.cpg`) into each folder;
+- validates every download (HTML/XML/JSON error or login pages are rejected,
+  `zipfile.is_zipfile` is required), so a dead source never produces a corrupt file;
+- skips regions that are already installed, and deletes the zips afterwards
+  (use `--keep-zips` to keep them).
+
+Sources, tried in order:
+- **RGI6**: public OGGM Bremen mirror of glims.org, then glims.org itself;
+- **RGI7**: public IHP-WINS (UNESCO) copy of the official NSIDC zips for regions
+  01–19 (direct URLs, re-read from its CKAN API if they change), then NSIDC
+  `daacdata` zips (now behind a NASA Earthdata login — pages are rejected), then
+  the NSIDC global zip, then `--local-zips`.
+
+Useful options:
+
+```bash
+python download_RGIs.py --check                 # only test the URLs, download nothing
+python download_RGIs.py --regions 13,14,18      # install only some regions
+python download_RGIs.py --rgi6-only             # RGI6 only
+python download_RGIs.py --rgi7-only             # RGI7 only
+python download_RGIs.py --local-zips zips/      # use zips downloaded by hand
+python download_RGIs.py --wfs                   # (rgi7) also try the experimental GLIMS WFS SHAPE-ZIP source
+```
+
+Note: RGI7 has 20 first-order regions (v6 region 19 was split into 19 "Subantarctic and
+Antarctic Islands" and 20 "Antarctic Mainland"). Region 19 is installed into
+`19_AntarcticSubantarctic` so that `path7[19-1]` matches RGI6 region 19; region 20 is
+**not** on the public mirror — download `RGI2000-v7.0-G-20_antarctic_mainland.zip`
+from NSIDC (free Earthdata account, https://urs.earthdata.nasa.gov) and re-run with
+`--local-zips <folder>`. Region 20 is optional: it does not shift the indices of
+regions 01–19.
 
 ## Working directory
-Your working directory should looks like something like that:
 
+After running the downloader, your folder looks like:
+
+```
 RGI_translator/
+├── download_RGIs.py         # data downloader (run once)
 ├── core.py                  # core module: initCoord, RGItranslation, testTranslation, ...
 ├── translator.py            # catalog translation: all regions -> dictionaries + perf CSV
 ├── compare_maps.py          # visual demo: RGI6 vs translated RGI7 map (AOI presets)
 ├── README.md
-├── RGI_data/                # <-- put the RGI data here (not in git, see .gitignore)
+├── RGI_data/                # filled by download_RGIs.py (not in git, see .gitignore)
 │   ├── unziped_rgi6/
 │   │   ├── 01_Alaska/
-│   │   │   └── *.shp        # RGI6 shapefile of region 01 (+ .shx/.dbf/.prj)
+│   │   │   └── *.shp        # RGI6 shapefile of region 01 (+ .shx/.dbf/.prj/.cpg)
 │   │   ├── 02_WesternCanadaUS/
-│   │   │   └── *.shp
 │   │   ├── ...
 │   │   └── 19_AntarcticSubantarctic/
-│   │       └── *.shp
 │   └── unziped_rgi7/
 │       ├── 01_Alaska/
 │       │   └── *.shp        # RGI7 shapefile of region 01
 │       ├── ...
-│       └── 19_AntarcticSubantarctic/
-│           └── *.shp
+│       ├── 19_AntarcticSubantarctic/
+│       └── 20_AntarcticMainland/   # optional, via --local-zips (NSIDC + Earthdata)
 └── rgi6_7G_dict/            # created automatically by translator.py (outputs)
     ├── rgi6_7G_dict_reg1.csv
     ├── ...
     ├── rgi6_7G_dict_reg19.csv
     └── rgi6_7G_dict_perf.csv
+```
 
+Suggested `.gitignore`:
 
-## Demo (recommended to start with)
+```
+RGI_data/
+rgi6_7G_dict/
+*.png
+*.pgw
+__pycache__/
+```
+
+(Manual alternative: if you prefer, unzip the official RGI zips yourself into
+`RGI_data/unziped_rgi6/` and `RGI_data/unziped_rgi7/`, one folder per region named
+`NN_RegionName`.)
+
+## 2. Demo (`compare_maps.py`, recommended to start with)
 
 The map script compares, for a given area, the RGI6 outlines and the RGI7 outlines
 **after translation**:
 
-1. Open the map script and pick an AOI in the *Main parameters* block:
+1. Open the script and pick an AOI in the *Main parameters* block:
    - a **preset**: `BBOX = BBOX_presets['Naimonayi']` (Naimonayi, Baghiratti, MontBlanc, FitzRoy),
      with `RGI_REGIONS = RGI_REGIONS_presets['Naimonayi']`;
    - or a **custom bbox** `(xmin, ymin, xmax, ymax)` + the list of RGI regions.
@@ -72,12 +136,10 @@ The map script compares, for a given area, the RGI6 outlines and the RGI7 outlin
    `PRINT_CONSOLE_DETAILS=True` (per-glacier translation details in the console).
 
 **One colour = one RGI7 glacier.** Several RGI6 glaciers merged into the same RGI7
-glacier share its colour (it can't happen if uniqueMode == True), and each RGI7 outline is drawn only once, so the colours
-of the two maps always match.
+glacier share its colour (it can't happen if `uniqueMode=True`), and each RGI7 outline
+is drawn only once, so the colours of the two maps always match.
 
-## Simple translation, step by step
-
-The central function is `core.RGItranslation`:
+## 3. Simple translation, step by step (`core.RGItranslation`)
 
 ```python
 core.initCoord(path6_region, path7_region)   # once per region
@@ -99,8 +161,8 @@ res = core.RGItranslation('RGI60-13.06359', maxScore=0.3, searchRadiusCoef=1,
 ### Internal workflow
 
 1. **Name match** (`testMode=False` only): if the RGI6 glacier name is unique in the
-   region and present in RGI7 (`nameDic`), and the relative area difference with the candidate
-   is ≤ `areaThreshold`, the candidate is returned (`method='glac_name'`).
+   region and present in RGI7 (`nameDic`), and the relative area difference with the
+   candidate is ≤ `areaThreshold`, the candidate is returned (`method='glac_name'`).
 2. **GLIMSId match** (`testMode=False` only): same with the GLIMS identifier
    (`glimsDic`) → `method='glims_id'`.
 3. **Morpho-geographic approach** (always tried last):
@@ -109,7 +171,7 @@ res = core.RGItranslation('RGI60-13.06359', maxScore=0.3, searchRadiusCoef=1,
    - in normal mode, candidates already assigned by name/GLIMSId are excluded;
      in `testMode=True`, **all** candidates are kept (including the correct answer);
    - for each candidate we compute:
-     - `list_hd`: **Hausdorff distance** between the geometries (`getHaussDist`), *see https://en.wikipedia.org/wiki/Hausdorff_distance*
+     - `list_hd`: **Hausdorff distance** between the geometries (`getHaussDist`, see https://en.wikipedia.org/wiki/Hausdorff_distance),
      - `list_ar`: relative area difference (`getAreaDiff`),
      - `list_it`: `1 - intersection_area / max(areas)` (the smaller, the better the outlines overlap);
    - `score = (normalize(hd) + it) / 2` for each candidate;
@@ -130,7 +192,7 @@ A dictionary:
 | `area_ratio` | Relative area difference of the chosen candidate. |
 | `matching_score` | Matching score of the chosen candidate. |
 
-## The translation test (`core.testTranslation`)
+## 4. The translation test (`core.testTranslation`)
 
 Evaluates the morpho-geographic approach **only** on a sample of the region:
 
@@ -152,7 +214,7 @@ How it works:
    - translations without a GLIMSId on either side are counted separately (`n_unverifiable`);
 5. returns `[n_failed, n_good, n_misfit, tot_test]`.
 
-## Catalog translation (`translator.py`)
+## 5. Catalog translation (`translator.py`)
 
 To translate **all regions** and produce the dictionaries:
 
