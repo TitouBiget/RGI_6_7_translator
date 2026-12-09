@@ -81,7 +81,7 @@ res = core.RGItranslation('RGI60-13.06359', maxScore=0.3, searchRadiusCoef=1,
    - for each candidate we compute:
      - `list_hd`: **Hausdorff distance** between the geometries (`getHaussDist`), *see https://en.wikipedia.org/wiki/Hausdorff_distance*
      - `list_ar`: relative area difference (`getAreaDiff`),
-     - `list_it`: `1 - intersection / max(areas)` (the smaller, the better the outlines overlap);
+     - `list_it`: `1 - intersection_area / max(areas)` (the smaller, the better the outlines overlap);
    - `score = (normalize(hd) + it) / 2` for each candidate;
    - `best_rank` = index of the best score (`np.nanargmin`);
    - **acceptance** if `score[best_rank] < maxScore` **and**
