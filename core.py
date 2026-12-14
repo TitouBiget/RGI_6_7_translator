@@ -337,8 +337,7 @@ def testTranslation(max_test=50, maxScore=0.5, searchRadiusCoef=1, speak=False,
          n_misfit : number of glaciers badly translated (different GLIMSId),
          tot_test : number of glaciers actually tested]
     '''
-    # Reset the global coordinate state from the full region data, so the test
-    # starts clean (uniqueMode consumes entries of rgi6/rgi7 during a pass).
+    # Reset the rgi datframe, to avoid issues with the unique mode from the prevous translations.
     global rgi6, rgi7
     rgi6 = rgi6_full.set_index('RGIId', drop=True).copy()
     rgi7 = rgi7_full.set_index('rgi_id', drop=True).copy()
